@@ -27,9 +27,9 @@ if ( $local:isget and $exist:resource = ('v2.json', 'v2.html', 'v2.yaml') ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
     <forward url="{$exist:controller}/rest2/{$exist:resource}"/>
   </dispatch>
-else if ( $local:isget and starts-with($exist:path, '/api/swagger-ui/') ) then
+else if ( $local:isget and starts-with($exist:path, '/api/v2/swagger-ui/') ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
-    <forward url="{$exist:controller}/rest2/{substring-after($exist:path, 'api/')}"/>
+    <forward url="{$exist:controller}/rest2/{substring-after($exist:path, 'v2/')}"/>
   </dispatch>
 
 (: login :)
