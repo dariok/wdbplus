@@ -21,12 +21,12 @@ function wdbi:getEd( $node as node(), $model as map(*) ) as element(table) {
         
         return <tr>
           <td>
-            <a href="/v/{ $struct/@file }">
+            <a href="start.html?ed={ $struct/@file }">
               <img src="{ $file//meta:coverImages/meta:image[1]/@href }">{ $file//meta:coverImages/meta:image[1]/@title }</img>
             </a>
           </td>
           <td>
-            <a href="/v/{ $struct/@file }"><b>{ $struct/@label || $struct/meta:label }</b></a>
+            <a href="start.html?ed={ $struct/@file }"><b>{ $struct/@label || $struct/meta:label }</b></a>
             <br/>
             { normalize-space($file//meta:projectDesc) }
           </td>
