@@ -58,6 +58,7 @@ declare function wdbAdmin:heading ( $node as node(), $model as map(*) ) as eleme
 
 declare function wdbAdmin:getAside ( $node as node(), $model as map(*) ) as element() {
   <aside>
+    { $node/@id }
     { comment { "Created in admin.xqm for "|| $node/@data-template } }
     <div>
       <h3>Funktionen</h3>
