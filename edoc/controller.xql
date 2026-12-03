@@ -123,6 +123,25 @@ else if ( $exist:resource = "view.html" ) then
       <forward url="{$exist:controller}/renderers/error.xql" />
     </error-handler>
   </dispatch>
+(: addins//*.html :)
+else if ( ends-with($exist:resource, ".html") and contains($exist:path, '/addins/') ) then
+  let $addin := $exist:path => substring-after('addins/') => substring-before('/')
+    , $renderer := $exist:controller || '/addins/' || $addin || '/renderer.xql'
+  return
+  <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
+    <view>
+      <forward url="{$renderer}" method="{request:get-method()}">
+        {
+          for $header in $local:config//config:header
+            return <set-header>{ $header/@* }</set-header>
+        }
+      </forward>
+    </view>
+    <error-handler>
+      <forward url="{$exist:controller}/templates/error-page.html" method="get"/>
+      <forward url="{$exist:controller}/renderers/error.xql"/>
+    </error-handler>
+  </dispatch>
 (: index.html, search.html, start.html :)
 else if ( $exist:resource = ('index.html', 'search.html', 'start.html') ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
