@@ -259,7 +259,7 @@ declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:st
   let $metaFile := doc($infoFileLoc)
     , $function := function( $prev as map(*), $current as xs:string ) {
           let $next := $prev?path || '/' || $current
-            , $meta := doc($next||'/wdbmeta.xml')
+            , $meta := try { doc($next||'/wdbmeta.xml') } catch * { () }
             , $proc := if ( empty($view) or not(normalize-space($view)) )
                     then $meta//meta:process[meta:command and @target=$target and not(@view)]
                     else $meta//meta:process[meta:command and @target=$target and @view=$view]
