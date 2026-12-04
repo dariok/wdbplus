@@ -67,8 +67,10 @@ declare function wdbFiles:getAbsolutePath ( $path as attribute() ) as xs:anyURI 
 declare function wdbFiles:getFullPath ( $id as xs:string ) as map( xs:string, xs:string )? {
   let $file-hint := doc("/db/apps/edoc/index/file-index.xml")/id($id)
     , $project-hint := doc("/db/apps/edoc/index/project-index.xml")/id($id)
-    , $file := if ( count($file-hint) and count($project-hint))
-        then  ( doc($file-hint[1]/@project)/id($id), doc($project-hint[1]/@path || "/wdbmeta.xml")/id($id) )
+    , $file := if ( count($project-hint) )
+        then doc($project-hint[1]/@path || "/wdbmeta.xml")/id($id)
+        else if ( count($file-hint) )
+        then doc($file-hint[1]/@project)/id($id)
         else error(
             xs:QName('wdbErr:wdb0000'),
             "no file with ID " || $id,
