@@ -104,7 +104,7 @@ else if ( ends-with($exist:resource, ".html") and contains($exist:path, '/admin/
     </view>
     <error-handler>
       <forward url="{$exist:controller}/templates/error-page.html" method="get"/>
-      <forward url="{$exist:controller}/admin/error.xql"/>
+      <forward url="{$exist:controller}/renderers/error.xql"/>
     </error-handler>
   </dispatch>
 (: view.html :)
