@@ -65,7 +65,7 @@ declare function wdbProc:getContent ( $model as map(*) ) as map(*) {
       error (
         xs:QName("wdbErr:wdb1001"),
         "…",
-        map { "responseCode": 500, "content": $err:description, "process": $model?process }
+        map { "responseCode": 500, "content": $err:description, "process": $model?process, "value": $err:value, "additional": $err:additional }
       )
     }
   (: TODO if multiple commands are defined, check that one is actually applicable – #395 :)

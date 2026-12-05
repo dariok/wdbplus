@@ -295,8 +295,12 @@ declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:st
   return if ( $sel[1] instance of element(meta:command) )
     then <process target="{ $target }" view="{ $view }" xmlns="https://github.com/dariok/wdbplus/wdbmeta">
             <command base="{ $proc?at }">{
-              for $step in $sel[1]/*
-                return <step type="{ $step/@type }">{ $proc?at || '/' || normalize-space($step) }</step>
+              for $step in $sel[1]/* return
+                <step type="{ $step/@type }">{
+                  if ( starts-with(normalize-space($step), '/') )
+                    then normalize-space($step)
+                    else $proc?at || '/' || normalize-space($step) 
+                }</step>
             }</command>
          </process>
     else if ( $sel[1] instance of element(meta:process) )
