@@ -4,8 +4,9 @@ module namespace wdbProc = "https://github.com/dariok/wdbplus/Process";
 
 import module namespace wdb = "https://github.com/dariok/wdbplus/wdb" at "app.xqm";
 
-declare namespace meta = "https://github.com/dariok/wdbplus/wdbmeta";
-declare namespace xsl  = "http://www.w3.org/1999/XSL/Transform";
+declare namespace meta   = "https://github.com/dariok/wdbplus/wdbmeta";
+declare namespace wdbErr = "https://github.com/dariok/wdbplus/errors";
+declare namespace xsl    = "http://www.w3.org/1999/XSL/Transform";
 
 declare function wdbProc:process ( $input as node(), $steps as element(meta:step)+, $params as element(parameters) ) as map(*) {
   fold-left(
@@ -16,14 +17,22 @@ declare function wdbProc:process ( $input as node(), $steps as element(meta:step
         case "xsl" return wdbProc:processXSL($accumulator?content, doc(normalize-space($step))/*, $params)
         (: TODO case "xquery" :)
         default
-          return map { "status": 500, "content": "Invalid command type " || ($step/@type, '?')[1] }
+          return error (
+            xs:QName('wdbErr:wdb0201'),
+            "2nd param of error#3",
+            map { "responseCode": 500, "content": "Invalid command type " || ($step/@type, '?')[1] }
+          )
     }
   )
 };
 
 declare function wdbProc:getContent ( $model as map(*) ) as map(*) {
   if ( not(sm:has-access($model?fileLoc, 'r')) ) then
-    map { "status": 403, "content": "File " || $model?fileLoc || " is not readable" }
+    error (
+      xs:QName("wdbErr:wdb00004"),
+      "2nd param of error()#3",
+      map { "responseCode": 403, "content": "File " || $model?fileLoc || " is not readable" }
+    )
   else
     (: this is necessary to catch meta:struct with IDs (for a sub-corpus) :)
     let $file := if ( ends-with($model?fileLoc, 'wdbmeta.xml') )
@@ -53,7 +62,11 @@ declare function wdbProc:getContent ( $model as map(*) ) as map(*) {
       let $content := wdbProc:process($input, $model?process//meta:step, $params)
       return map { "status": $content?status, "content": $content?content }
     } catch * {
-      map { "status": 500, "content": $err:description }
+      error (
+        xs:QName("wdbErr:wdb1001"),
+        "…",
+        map { "responseCode": 500, "content": $err:description, "process": $model?process }
+      )
     }
   (: TODO if multiple commands are defined, check that one is actually applicable – #395 :)
 
@@ -89,8 +102,15 @@ declare function wdbProc:processXQuery ( $model as map(*) ) as map(*) {
           "content": wdb:eval($function || "($id, $process)", false(), (xs:QName("id"), $model?id, xs:QName("process"), $model?process))
         }
       } catch * {
-        map { "status": 500, "content": $err:description }
+        error(
+          xs:QName("wdbErr:wdb1002"),
+          "…",
+          map { "responseCode": 500, "content": $err:description }
+        )
       }
-    else
-      map { "status": 500, "content": "function " || $function || " not found" }
+    else error (
+      xs:QName("wdbErr:wdb1002"),
+      "…",
+      map { "responseCode": 500, "content": "function " || $function || " not found" }
+    )
 };
