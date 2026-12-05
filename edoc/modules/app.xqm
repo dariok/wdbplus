@@ -192,7 +192,7 @@ declare function wdb:getProjectFunction ( $model as map(*), $name as xs:string, 
     ((load-xquery-module("https://github.com/dariok/wdbplus/projectFiles", map{ "location-hints": $model?projectFile} ))?functions)(xs:QName($name))($arity)
   else if ( $model?functions?instance = $name || "#" || $arity ) then
     function-lookup(xs:QName($name), $arity)
-  else ()
+  else util:log("Info", "Function not found: " || $name || '#' || $arity)
 };
 
 (:~

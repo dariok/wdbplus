@@ -63,10 +63,9 @@ declare namespace wdbErr  = "https://github.com/dariok/wdbplus/errors";
         then $filePathInfo?mainProject || "/project.xqm"
         else ""
 
-  let $projectFunctions := if ( $ed != "" and $ed != "data" )
-      then for $function in doc($filePathInfo?mainProject || "/project-functions.xml")//function
-            return $function/@name || '#' || count($function/argument)
-      else ()
+  let $projectFunctions := if ( $projectID != "" and $projectID != "data" )
+        then doc($filePathInfo?mainProject || "/project-functions.xml")//function ! ( @name || '#' || count(argument) )
+        else ()
     , $instanceFunctions := for $function in doc($config:data || "/instance-functions.xml")//function
         return $function/@name || '#' || count($function/argument)
   
