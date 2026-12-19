@@ -1,5 +1,8 @@
 xquery version "3.1";
 
+(: path to the directory containing the unpacked .xar package :)
+declare variable $dir external;
+
 (: Note: default values set automatically during installation
    - default user and group:  wdbadmin:wdbadmins – set in repo.xml
    - default mode:            r--r--r--          – set in repo.xml
@@ -12,9 +15,13 @@ let $targetCollection := '/db/apps/edoc'
    We make those writable to the wdbadmin user and wdbadmins group that must be writable
  :)
 return (
-  (: create wdb and wdbusers :)
-  sm:create-group("wdbusers", "wdbadmin", "general user group"),
-  sm:create-account("wdb", "wdb", "wdbusers"),
+  (: create wdb and wdbusers if they do not exist already :)
+  if ( sm:find-groups-by-groupname("wdbusers") )
+    then ()
+    else sm:create-group("wdbusers", "wdbadmin", "general user group"),
+  if ( count(sm:find-users-by-username("wdb")) )
+    then ()
+    else sm:create-account("wdb", "wdb", "wdbusers"),
 
   (: /data/ must be writable for admins so that projects can be created :)
   sm:chmod(xs:anyURI($targetCollection || '/data'), 'rwxrwxr-x'),
@@ -42,5 +49,14 @@ return (
 
   (: TODO remove for release :)
   (: for development purposes, the routing JSON must be writable :)
-  sm:chmod(xs:anyURI($targetCollection || '/rest2/v2.json'), 'rw-rw-r--')
+  sm:chmod(xs:anyURI($targetCollection || '/rest2/v2.json'), 'rw-rw-r--'),
+
+  if ( doc-available("/db/apps/edoc/data/instance-functions.xml") or doc-available("/db/apps/edoc/data/wdbmeta.xml") ) then
+    (: previous data exist, do not change any files that may have been altered :)
+    util:log("info", "wdb+ installation: skipping installation of initial files as the already exist")
+  else (
+    xmldb:store-files-from-pattern("/db/apps/edoc", $dir||"/init", "**/*")
+    (: creation of *-functions.xml should not be necessary: xqm are either already present or moved into place after
+       the trigger has been configured :)
+  )
 )
