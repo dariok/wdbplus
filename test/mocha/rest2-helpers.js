@@ -1,7 +1,5 @@
 import * as chai from "chai";
-import { request } from "chai-http";
-
-const expect = chai.expect;
+import { expect, request } from "./chai-setup.js";
 
 const baseUrl = "http://localhost:8080/exist/apps/edoc/api/v2";
 const unsupportedResourceContentType = "application/json";
@@ -40,7 +38,7 @@ function loginAs( agent, user, password ) {
     .set("Content-Type", "multipart/form-data")
     .field("user", user)
     .field("password", password)
-    .then((res) => {
+    .then( ( res ) => {
       expect(res).to.have.status(200);
       return res;
     });
