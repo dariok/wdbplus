@@ -3,24 +3,31 @@ xquery version "3.1";
 module namespace config = "https://github.com/dariok/wdbplus/config";
 
 (: global variables are defined here. These used to be in app.xqm but have been moved here to avoid circular
- : dependencies when importing app.xqm :)
+ : dependencies when importing app.xqm
+ : The split into program and data collection in v4.0 led to the decision that it is easier to hard code the collections
+   as we do not expect any conflict and we’d need some way of discovering the confing file and data collection :)
 
-(:~
- : load the config file
- : See https://github.com/dariok/wdbplus/wiki/Global-Configuration
- :)
-declare variable $config:configFile := doc('../config.xml');
+ (: TODO: update the documentation to describe exactly this and how config.xml works :)
 
 (:~
  : the base of this instance within the db
  :)
-declare variable $config:edocBaseDB := $config:configFile => base-uri() => substring-before('/config.xml');
+declare variable $config:edocBaseDB := '/db/apps/edoc/';
 
 (:~
- : Get the data collection. Since v4.0, we only support setting this in the config file – for standard installations,
-   the default will do just fine.
+ : The base path to the data collections
  :)
-declare variable $config:data := $config:configFile//config:data;
+declare variable $config:dataBase := '/db/wdb-data/';
+
+(:~
+ : The collection holding all projects
+ :)
+declare variable $config:data := $config:dataBase || 'editions/';
+
+(:~
+ : load the config file
+ :)
+declare variable $config:configFile := doc($config:dataBase || 'config.xml');
 
 (:~
  : get the base URI from the configuration
