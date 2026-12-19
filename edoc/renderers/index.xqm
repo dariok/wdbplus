@@ -14,10 +14,10 @@ declare
 function wdbi:getEd( $node as node(), $model as map(*) ) as element(table) {
   <table>
     {
-      let $meta := doc($config:data || '/wdbmeta.xml')
+      let $meta := doc($config:data || 'wdbmeta.xml')
       for $struct in $meta//meta:struct/meta:struct
         let $f := $meta/id($struct/@file)/@path
-          , $file := doc("/db/apps/edoc/data/" || $f)
+          , $file := doc($config:data || $f)
         
         return <tr>
           <td>

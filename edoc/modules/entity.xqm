@@ -2,7 +2,8 @@ xquery version "3.1";
 
 module namespace wdbe = "https://github.com/dariok/wdbplus/entity";
 
-import module namespace wdbFiles  = "https://github.com/dariok/wdbplus/files" at "wdb-files.xqm";
+import module namespace config    = "https://github.com/dariok/wdbplus/config" at "wdb-config.xqm";
+import module namespace wdbFiles  = "https://github.com/dariok/wdbplus/files"  at "wdb-files.xqm";
 
 declare namespace tei       = "http://www.tei-c.org/ns/1.0";
 declare namespace transform = "http://exist-db.org/xquery/transform";
@@ -33,8 +34,8 @@ declare function wdbe:getEntity ( $node as node(), $model as map(*), $ent as xs:
 declare function wdbe:getEntityBody( $node as node(), $model as map(*) ) as element() {
   let $xsl := if ( doc-available($model?pathToEd || "/resources/xsl/tei-index.xsl") )
         then doc($model?pathToEd || "/resources/xsl/tei-index.xsl")
-        else if ( doc-available("/db/apps/edoc/data/resources/xsl/tei-index.xsl") )
-        then doc("/db/apps/edoc/data/resources/xsl/tei-index.xsl")
+        else if ( doc-available($config:data || "resources/xsl/tei-index.xsl") )
+        then doc($config:data || "resources/xsl/tei-index.xsl")
         else doc("/db/apps/edoc/resources/xsl/tei-index.xsl")
     , $result := transform:transform($model?entry, $xsl, ())
   

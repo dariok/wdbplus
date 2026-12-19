@@ -2,9 +2,10 @@ xquery version "3.1";
 
 module namespace r2 = "https://github.com/dariok/wdbplus/rest2/common";
 
+import module namespace config   = "https://github.com/dariok/wdbplus/config" at "../modules/wdb-config.xqm";
 import module namespace router   = "http://e-editiones.org/roaster/router";
-import module namespace wdb      = "https://github.com/dariok/wdbplus/wdb"   at "../modules/app.xqm";
-import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files" at "../modules/wdb-files.xqm";
+import module namespace wdb      = "https://github.com/dariok/wdbplus/wdb"    at "../modules/app.xqm";
+import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files"  at "../modules/wdb-files.xqm";
 
 declare namespace meta   = "https://github.com/dariok/wdbplus/wdbmeta";
 declare namespace sm     = "http://exist-db.org/xquery/securitymanager";
@@ -19,7 +20,7 @@ declare variable $r2:allow := "GET, PUT, PATCH, HEAD, OPTIONS, DELETE";
 (:~
  : Base URL for the REST API
  :)
-declare variable $r2:base := doc('../config.xml')//*:rest[@version = "2"];
+declare variable $r2:base := doc($config:dataBase || 'config.xml')//*:rest[@version = "2"];
 
 (:~
  : Paths for endpoint groups 

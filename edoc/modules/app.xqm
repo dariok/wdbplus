@@ -14,7 +14,7 @@ module namespace wdb = "https://github.com/dariok/wdbplus/wdb";
 import module namespace config    = "https://github.com/dariok/wdbplus/config"       at "wdb-config.xqm";
 import module namespace wdbErr    = "https://github.com/dariok/wdbplus/errors"       at "error.xqm";
 import module namespace wdbFiles  = "https://github.com/dariok/wdbplus/files"        at "wdb-files.xqm";
-import module namespace wdbPF     = "https://github.com/dariok/wdbplus/projectFiles" at "../data/instance.xqm";
+import module namespace wdbPF     = "https://github.com/dariok/wdbplus/projectFiles" at "/db/wdb-data/editions/instance.xqm";
 
 declare namespace main = "https://github.com/dariok/wdbplus";
 declare namespace meta = "https://github.com/dariok/wdbplus/wdbmeta";
@@ -347,8 +347,8 @@ declare function wdb:applySpecificXsl ( $xml as node(), $pathInfo as map(*), $na
 declare function wdb:applySpecificXsl ( $xml as node(), $pathInfo as map(*), $name as xs:string, $parameters as element(parameters)? ) as node() {
   let $xsl := if ( doc-available($pathInfo?mainProject || "resources/xsl/" || $name) ) then
         doc($pathInfo?mainProject || "resources/xsl/" || $name)
-      else if ( doc-available("/db/apps/edoc/data/resources/xsl/" || $name) ) then
-        doc("/db/apps/edoc/data/resources/xsl/" || $name)
+      else if ( doc-available($config:data || "resources/xsl/" || $name) ) then
+        doc($config:data || "resources/xsl/" || $name)
       else
         doc("/db/apps/edoc/resources/xsl/" || $name)
   

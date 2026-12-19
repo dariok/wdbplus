@@ -2,8 +2,9 @@ xquery version "3.1";
 
 module namespace r2d = "https://github.com/dariok/wdbplus/rest2/dts";
 
-import module namespace r2 = "https://github.com/dariok/wdbplus/rest2/common" at "rest-common.xqm";
-import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files" at "../modules/wdb-files.xqm";
+import module namespace config   = "https://github.com/dariok/wdbplus/config"       at "../modules/wdb-config.xqm";
+import module namespace r2       = "https://github.com/dariok/wdbplus/rest2/common" at "rest-common.xqm";
+import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files"        at "../modules/wdb-files.xqm";
 
 declare namespace meta = "https://github.com/dariok/wdbplus/wdbmeta";
 declare namespace tei = "http://www.tei-c.org/ns/1.0";
@@ -61,7 +62,7 @@ declare function r2d:parents ($item as map(*)) as map(*)* {
   else if ($item?path?type = 'file') then
     r2d:lookup(string($item?md/meta:projectMD/@xml:id))
   else
-    let $index := doc('/db/apps/edoc/index/project-index.xml')
+    let $index := doc($config:dataBase || 'index/project-index.xml')
     for $project in $index//*:project
     let $md := try { doc($project/@path || '/wdbmeta.xml') } catch * { () }
     where $md//meta:ptr/@xml:id = $item?id

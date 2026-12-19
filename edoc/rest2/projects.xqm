@@ -2,6 +2,7 @@ xquery version "3.1";
 
 module namespace r2p = "https://github.com/dariok/wdbplus/rest2/projects";
 
+import module namespace config   = "https://github.com/dariok/wdbplus/config"       at "../modules/wdb-config.xqm";
 import module namespace r2       = "https://github.com/dariok/wdbplus/rest2/common" at "rest-common.xqm";
 import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files"        at "../modules/wdb-files.xqm";
 
@@ -14,7 +15,7 @@ declare namespace wdbErr = "https://github.com/dariok/wdbplus/errors";
  : GET {base}/projects
  :)
 declare function r2p:listProjects ( $request as map(*) ) as map(*) {
-  let $projects := doc("/db/apps/edoc/index/project-index.xml")//index:project
+  let $projects := doc($config:dataBase || "index/project-index.xml")//index:project
 
   let $result :=
     <list xmlns="https://github.com/dariok/wdbplus/api/schema/v1"
@@ -423,8 +424,8 @@ declare function r2p:deleteProject ( $request as map(*) ) as map(*) {
             then $projectMeta//meta:ptr/@xml:id/string()
             else ()
         , $collectionName := replace($projectPath, "^.*/", "")
-        , $projectIndex := doc("/db/apps/edoc/index/project-index.xml")
-        , $fileIndex := doc("/db/apps/edoc/index/file-index.xml")
+        , $projectIndex := doc($config:dataBase || "index/project-index.xml")
+        , $fileIndex := doc($config:dataBase || "index/file-index.xml")
       
       return r2:response(
         204,

@@ -12,7 +12,8 @@ xquery version "3.1";
 
 module namespace wdbFiles = "https://github.com/dariok/wdbplus/files";
 
-import module namespace functx = "http://www.functx.com" at "/db/system/repo/functx-1.0.1/functx/functx.xq";
+import module namespace config = "https://github.com/dariok/wdbplus/config" at "wdb-config.xqm";
+import module namespace functx = "http://www.functx.com"                    at "/db/system/repo/functx-1.0.1/functx/functx.xq";
 
 declare namespace meta    = "https://github.com/dariok/wdbplus/wdbmeta";
 declare namespace request = "http://exist-db.org/xquery/request";
@@ -142,15 +143,15 @@ declare function wdbFiles:findParentProject ( $projectPath as xs:string, $id as 
        and doc($projectPath || "/wdbmeta.xml")//meta:ptr[@xml:id = $id]
   ) then
     xs:anyURI($projectPath)
-  else if ( substring-after($projectPath, "/db/apps/edoc/data") = '' ) then
-    xs:anyURI("/db/apps/edoc/data/")
+  else if ( substring-after($projectPath, $config:data) = '' ) then
+    xs:anyURI($config:data)
   else
     wdbFiles:findParentProject(functx:substring-before-last($projectPath, '/'), $id)
 };
 
 (:~
  : Find the main project: if a project.xqm is present in $projectPath, use it; else, ascend and look for project.xqm
- : there. Use if present. Ulitmately, if even $wdb:data/project.xqm does not exist, panic.
+ : there. Use if present. Ulitmately, if even $config:data/project.xqm does not exist, panic.
  :
  : @param $projectPath a string representation of the path to the project
  : @returns the path to the main project
@@ -158,8 +159,8 @@ declare function wdbFiles:findParentProject ( $projectPath as xs:string, $id as 
 declare function wdbFiles:findMainProject ( $projectPath as xs:string ) as xs:anyURI {
   if ( util:binary-doc-available($projectPath || "/project.xqm") ) then
     xs:anyURI($projectPath)
-  else if ( substring-after($projectPath, "/db/apps/edoc/data") = '' ) then
-    xs:anyURI("/db/apps/edoc/data/")
+  else if ( substring-after($projectPath, $config:data) = '' ) then
+    xs:anyURI($config:data)
   else
     wdbFiles:findMainProject(functx:substring-before-last($projectPath, '/'))
 };

@@ -2,6 +2,7 @@ xquery version "3.1";
 
 module namespace r2r = "https://github.com/dariok/wdbplus/rest2/resources";
 
+import module namespace config   = "https://github.com/dariok/wdbplus/config"       at "../modlues/wdb-config.xqm";
 import module namespace r2       = "https://github.com/dariok/wdbplus/rest2/common" at "rest-common.xqm";
 import module namespace wdb      = "https://github.com/dariok/wdbplus/wdb"          at "../modules/app.xqm";
 import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files"        at "../modules/wdb-files.xqm";
@@ -124,7 +125,7 @@ declare %private function r2r:allViews ( $resource as map(*) ) as element()* {
 
   return (
     $resource?meta//meta:process,
-    if ( $current = '/db/apps/edoc/data/wdbmeta.xml' ) then ()
+    if ( $current = $config:data || 'wdbmeta.xml' ) then ()
     else if ( exists($parentMeta) )
       then r2r:allViews(map{ "meta": $parentMeta, "projectPath": substring-before(base-uri($parentMeta), '/wdbmeta.xml') })
       else r2r:allViews(map{ "projectPath": substring-before($current, 'wdbmeta') || '..' })
@@ -245,7 +246,7 @@ declare function r2r:deleteResource ( $request as map(*) ) as item() {
         xmldb:remove($resource?collectionPath, $resource?fileName),
         update delete $resource?meta//meta:file[@xml:id = $request?parameters?id],
         update delete $resource?meta//meta:view[@file = $request?parameters?id],
-        update delete doc("/db/apps/edoc/index/file-index.xml")/index:index/id($request?parameters?id),
+        update delete doc($config:dataBase || "index/file-index.xml")/index:index/id($request?parameters?id),
         ""
       )[last()],
       $r2:allOrigins
@@ -312,7 +313,7 @@ declare function r2r:getResourceByPid ( $request as map(*) ) as item() {
   (: TODO: range index based on white space separated values – or, introduce a child element to meta:file :)
   (: TODO: add a unit test for this; use the documentation :)
   (: TODO: handle the case that multiple representations exist for a PID :)
-  let $matches := collection("/db/apps/edoc/data")//meta:file[@pid = $request?parameters?pid]
+  let $matches := collection($config:data)//meta:file[@pid = $request?parameters?pid]
   return if ( count($matches) = 1 ) then
     r2:response(303, "text/plain", "", map:merge((
         $r2:allOrigins,
