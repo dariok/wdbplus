@@ -65,11 +65,7 @@ declare function wdbrh:getProjectSpecifics ( $node as node(), $model as map(*), 
 };
 
 declare function wdbrh:getBlob ( $node as node(), $model as map(*), $name as xs:string ) {
-  let $path := $config:configFile//config:source[@name = $name]/@path
-  
-  return if ( ends-with($path, 'js') )
-    then <script src="{ $path }"></script>
-    else <link rel="stylesheet" type="text/css" href="{ $path }" />
+  wdb:getBlob($node, $mode, $name)
 };
 
 declare function wdbrh:findProjectFunction ( $model as map(*), $name as xs:string, $arity as xs:integer ) {
