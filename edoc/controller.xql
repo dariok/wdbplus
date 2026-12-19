@@ -5,9 +5,9 @@
  :)
 xquery version "3.1";
 
-import module namespace request = "http://exist-db.org/xquery/request" at "java:org.exist.xquery.functions.request.RequestModule";
+import module namespace request = "http://exist-db.org/xquery/request"      at "java:org.exist.xquery.functions.request.RequestModule";
+import module namespace config = "https://github.com/dariok/wdbplus/config" at 'modules/wdb-config.xqm';
 
-declare namespace config = "https://github.com/dariok/wdbplus/config";
 declare namespace exist  = "http://exist.sourceforge.net/NS/exist";
 declare namespace meta   = "https://github.com/dariok/wdbplus/wdbmeta";
 
@@ -17,7 +17,6 @@ declare variable $exist:controller external;
 declare variable $exist:prefix external;
 
 declare variable $local:isget := request:get-method() = ("GET","get");
-declare variable $local:config := doc("/db/apps/edoc/config.xml")/config:config;
 
 util:log("info", "Request-Path: " || $exist:path || "; Resource: " || $exist:resource || "; Controller: " || $exist:controller || "; Prefix: " || $exist:prefix),
 (: util:log("info", request:get-method() || " " || request:get-url() || ' ? ' || request:get-query-string() || " → resource: " || $exist:resource), :)
@@ -37,7 +36,7 @@ else if ( $exist:resource = 'login' ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
     <forward url="{$exist:controller}/rest2/api.xq">
       { 
-        if ( $local:config//config:origin = request:get-header('origin') )
+        if ( $config:configFile//config:origin = request:get-header('origin') )
         then (
           <set-header name="Access-Control-Allow-Origin" value="{ request:get-header('origin') }" />,
           <set-header name="Access-Control-Allow-Headers" value="Authorization, Content-Type" />
@@ -51,7 +50,7 @@ else if ( $exist:resource = 'logout' ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
     <forward url="{$exist:controller}/rest2/api.xq">
       { 
-        if ( $local:config//config:origin = request:get-header('origin') )
+        if ( $config:configFile//config:origin = request:get-header('origin') )
         then <set-header name="Access-Control-Allow-Origin" value="{ request:get-header('origin') }" />
         else ()
       }
@@ -64,7 +63,7 @@ else if ( contains($exist:path, 'api/v2') ) then
     <forward url="{$exist:controller}/rest2/api.xq">
       {
         (: we currently need this workaround here as Jetty snatches all OPTIONS requests before they can be parsed by roaster :)
-        if ( request:get-method() = ('options', 'OPTIONS') and $local:config//config:origin = request:get-header('origin') )
+        if ( request:get-method() = ('options', 'OPTIONS') and $config:configFile//config:origin = request:get-header('origin') )
         then (
           <set-header name="Access-Control-Allow-Origin" value="{ request:get-header('origin') }" />,
           <set-header name="Access-Control-Allow-Methods" value="GET, PUT, POST, PATCH, OPTIONS, HEAD" />,
@@ -83,7 +82,7 @@ else if ( $exist:resource = '' ) then
       <forward url="{$exist:controller}/index.html" method="get" />
       <forward url="{$exist:controller}/modules/view.xql">
         {
-          for $header in $local:config//config:header
+          for $header in $config:configFile//config:header
             return <set-header>{ $header/@* }</set-header>
         }
       </forward>
@@ -113,7 +112,7 @@ else if ( $exist:resource = "view.html" ) then
     <view>
       <forward url="{$exist:controller}/renderers/view.xql" method="{request:get-method()}">
         {
-          for $header in $local:config//config:header
+          for $header in $config:configFile//config:header
             return <set-header>{ $header/@* }</set-header>
         }
       </forward>
@@ -132,7 +131,7 @@ else if ( ends-with($exist:resource, ".html") and contains($exist:path, '/addins
     <view>
       <forward url="{$renderer}" method="{request:get-method()}">
         {
-          for $header in $local:config//config:header
+          for $header in $config:configFile//config:header
             return <set-header>{ $header/@* }</set-header>
         }
       </forward>
@@ -148,7 +147,7 @@ else if ( $exist:resource = ('index.html', 'search.html', 'start.html') ) then
     <view>
       <forward url="{$exist:controller}/renderers/function.xql" method="{request:get-method()}">
         {
-          for $header in $local:config//config:header
+          for $header in $config:configFile//config:header
             return <set-header>{ $header/@* }</set-header>
         }
       </forward>
@@ -164,7 +163,7 @@ else if ( ends-with($exist:resource, ".html") ) then
     <view>
       <forward url="{$exist:controller}/modules/view.xql" method="{ request:get-method() }">
         {
-          for $header in $local:config//config:header
+          for $header in $config:configFile//config:header
             return <set-header>{ $header/@* }</set-header>
         }
       </forward>
@@ -180,7 +179,7 @@ else if ( contains($exist:path, "/$shared/") ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
     <forward url="{$exist:controller}/resources/{substring-after($exist:path, '/$shared/')}">
       {
-        for $header in $local:config//config:header
+        for $header in $config:configFile//config:header
           return <set-header>{ $header/@* }</set-header>
       }
     </forward>
@@ -188,9 +187,10 @@ else if ( contains($exist:path, "/$shared/") ) then
 (: instance specific resources :)
 else if ( contains($exist:path, "/$global/") ) then
   <dispatch xmlns="http://exist.sourceforge.net/NS/exist">
-    <forward url="{$exist:controller}/data/resources/{substring-after($exist:path, '/$global/')}">
+    <!-- cannot use an absolute path here as absolutes paths are resolved _relative to the request path_… -->
+    <forward url="../../../../wdb-data/editions/resources/{substring-after($exist:path, '/$global/')}">
       {
-        for $header in $local:config//config:header
+        for $header in $config:configFile//config:header
           return <set-header>{ $header/@* }</set-header>
       }
     </forward>
