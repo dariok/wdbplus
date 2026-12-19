@@ -53,12 +53,7 @@
       <ignore qname="tei:pc"/>
     </lucene>
     <range>
-      <!-- configuration for metadata files – should be rewritten to match agains out index of ID → path -->
-      <!-- <create qname="meta:file">
-        <field name="file-path" match="@path" type="xs:string"/>
-      </create> -->
-           
-       <!-- entities -->
+      <!-- entities -->
       <create qname="tei:persName" type="xs:string" />
       <create qname="tei:placeName" type="xs:string" />
       <create qname="tei:orgName" type="xs:string" />
