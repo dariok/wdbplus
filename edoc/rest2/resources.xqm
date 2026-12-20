@@ -74,13 +74,15 @@ declare %private function r2r:getStoredContent ( $path as xs:string ) as item()?
 };
 
 declare %private function r2r:requireWritableResource ( $request as map(*) ) as map(*) {
-  let $resource := r2r:getResourceInfo($request?parameters?id)
-  
-  return
-    if ( not(exists($request?user)) or $request?user?fullName = "guest" ) then
-      error(xs:QName("wdbErr:wdb9201"), "Unauthorized", map { "responseCode": 401 })
-    else if ( not(r2:writeAllowed($request?user)) or not(sm:has-access($resource?path, "w"))) then
-      error(xs:QName("wdbErr:wdb9202"), "Forbidden" , map { "responseCode": 403 })
+  if ( not(exists($request?user)) or $request?user?fullName = "guest" ) then
+    error(xs:QName("wdbErr:wdb9201"), "Unauthorized", map { "responseCode": 401 })
+  else if ( not(r2:writeAllowed($request?user)) ) then
+    error(xs:QName("wdbErr:wdb9202"), "Forbidden" , map { "responseCode": 403 })
+  else 
+    let $resource := r2r:getResourceInfo($request?parameters?id)
+    
+    return if ( not(sm:has-access($resource?path, "w")) ) then
+        error(xs:QName("wdbErr:wdb9202"), "Forbidden" , map { "responseCode": 403 })
     else if ( empty($resource) ) then
       error(xs:QName("wdbErr:wdb9203"), "not found", map { "responseCode": 404, "description": "File " || $request?parameters?id || " not found" })
     else
@@ -191,6 +193,8 @@ declare function r2r:putResource ( $request as map(*) ) as map(*) {
       else r2:checkAndStore($request, r2:parseUpload($request), string($resourceInfo?meta//meta:projectMD/@xml:id), $request?parameters?id)
   } catch err:FODC0006 {
     r2:response(422, 'text/plain', 'Content could not be parsed as XML', $r2:allOrigins)
+  } catch wdbErr:wdb0000 {
+    r2:response(404, 'text/plain', "file not found", $r2:allOrigins)
   } catch * {
     util:log("error", $err:code || ': ' || $err:module || '@' || $err:line-number),
     r2:response(($err:value?responseCode, 418)[1], 'text/plain', $err:description, $r2:allOrigins)
@@ -221,6 +225,8 @@ declare function r2r:patchResource ( $request as map(*) ) as item() {
         )[last()]
   } catch err:FODC0006 {
     r2:response(422, 'text/plain', 'Content could not be parsed as XML', $r2:allOrigins)
+  } catch wdbErr:wdb0000 {
+    r2:response(404, 'text/plain', "file not found", $r2:allOrigins)
   } catch * {
     util:log("error", $err:code || ': ' || $err:module || '@' || $err:line-number),
     r2:response(($err:additional?responseCode, 400)[1], 'text/plain', $err:description, $r2:allOrigins)
@@ -229,7 +235,7 @@ declare function r2r:patchResource ( $request as map(*) ) as item() {
 
 declare function r2r:optionsResource ( $request as map(*) ) as item() {
   let $resource := r2r:getResourceInfo($request?parameters?id)
-    , $t := util:log("info", "OPTIONS request for resource with ID " || $request?parameters?id || ". Resource found: " || empty($resource))
+  
   return if ( empty($resource) ) then
     r2:response(404, "text/plain", "File " || $request?parameters?id || " not found", $r2:allOrigins)
   else
@@ -279,9 +285,7 @@ declare function r2r:getResourceView ( $request as map(*) ) as item() {
     let $type := if ( exists($request?headers?Accept) )
             then $request?headers?Accept
             else "text/html"
-      , $process := try {
-            r2r:resolveProcess($resource, $request?parameters?view, $type)
-          } catch wdbErr:wdb0002 { () }
+      , $process := r2r:resolveProcess($resource, $request?parameters?view, $type)
 
     let $modified := request:get-header("If-Modified-Since")
       , $status := if ( exists($modified) and $modified != "" )

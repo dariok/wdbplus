@@ -97,8 +97,16 @@ declare function r2p:createProjectWithoutId ( $request as map(*) ) as map(*) {
  : also called by r2p:createProjectWithoutId
  :)
 declare function r2p:createProjectWithId ( $request as map(*) ) as map(*) {
-  let $parent := try { wdbFiles:getFullPath($request?parameters?parent) } catch * { $err:code }
-    , $project := try { wdbFiles:getFullPath($request?parameters?ed) } catch * { $err:code }
+  let $parent := try { wdbFiles:getFullPath($request?parameters?parent) }
+        catch * {
+          r2:logError ($err:code, $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+          $err:code
+        }
+    , $project := try { wdbFiles:getFullPath($request?parameters?ed) }
+        catch * {
+          r2:logError ($err:code, $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+          $err:code
+        }
 
   return if ( not(exists($request?parameters?parent)) or not(exists($request?parameters?ed)) ) then
     r2:response(400, 'text/plain', 'Bad Request\n parameter `parent` or `ed` missing', $r2:allOrigins)
@@ -121,7 +129,7 @@ declare function r2p:createProjectWithId ( $request as map(*) ) as map(*) {
   let $parentCollection := $parent?collectionPath
     , $parentMeta := doc( $parentCollection || "/wdbmeta.xml" )
     , $subCollection := xmldb:create-collection($parentCollection, $request?body?collection)
-    , $newMetaPath := xmldb:copy-resource("/db/apps/edoc/admin/project-template", "wdbmeta.xml", $subCollection, "wdbmeta.xml")
+    , $newMetaPath := xmldb:copy-resource("/db/apps/edoc/admin/project-template/", "wdbmeta.xml", $subCollection, "wdbmeta.xml")
     , $collectionPermissions := sm:get-permissions(xs:anyURI($parentCollection))
     , $metaPermissions := sm:get-permissions(xs:anyURI($parentCollection || "/wdbmeta.xml"))
     , $meta := doc($newMetaPath)
@@ -186,7 +194,7 @@ declare function r2p:createProjectWithId ( $request as map(*) ) as map(*) {
                 sm:chown(xs:anyURI($subCollection || "/resources/xsl/" || $f), "wdbadmin:wdbadmins")
               ),
             
-            xmldb:copy-resource("/db/apps/edoc/admin/project-template", "project.xqm", $subCollection, "project.xqm"),
+            xmldb:copy-resource("/db/apps/edoc/admin/project-template/", "project.xqm", $subCollection, "project.xqm"),
             sm:chown(xs:anyURI($subCollection || "/project.xqm"), "wdbadmin:wdbadmins"),
             sm:chmod(xs:anyURI($subCollection || "/project.xqm"), "rwxrwxr-x"),
 
@@ -305,7 +313,7 @@ declare function r2p:optionsResource ( $request as map(*) ) as item() {
   let $project := try { wdbFiles:getFullPath($request?parameters?ed) } catch * { $err:code }
   
   return if ( $project instance of xs:QName ) then
-    r2:response(404, "text/plain", "Project " || $request?parameters?ed || " not found", $r2:allOrigins)
+    r2:response(404, "text/plain", "Project `" || $request?parameters?ed || "` not found", $r2:allOrigins)
   else
     r2:response(204, "text/plain", "", r2:headersWithAllow())
 };
@@ -325,7 +333,10 @@ declare function r2p:createProjectResourceWithoutId ( $request as map(*) ) as ma
     return r2:checkAndStore($request, $parsed, $request?parameters?ed, $id)
   } catch err:FODC0006 {
     r2:response(422, 'text/plain', 'Content could not be parsed as XML', $r2:allOrigins)
+  } catch wdbErr:wdb0000 {
+    r2:response(404, 'text/plain', $err:description, $r2:allOrigins)
   } catch * {
+    r2:logError ($err:code, "(from r2p:createProjectResourceWithoutId): " || $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
     r2:response(($err:value?responseCode, 418)[1], 'text/plain', 'nope', $r2:allOrigins)
   }
 };
@@ -347,7 +358,10 @@ declare function r2p:createProjectResourceWithId ( $request as map(*) )  {
   } catch wdbErr:wdb0000 {
     r2:response(404, 'text/plain', $err:description, $r2:allOrigins)
   } catch * {
-    r2:response(($err:value?responseCode, 418)[1], 'text/plain', 'nope', $r2:allOrigins)
+    r2:logError ($err:code, "(from r2p:createProjectResourceWithId): " || $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+    if ( $err:value instance of map(*) )
+      then r2:response(($err:value?responseCode, 418)[1], 'text/plain', 'nope', $r2:allOrigins)
+      else r2:response(418, 'text/plain', $err:value, $r2:allOrigins)
   }
 };
 

@@ -2,9 +2,6 @@ xquery version "3.1";
 
 import module namespace dbutil="http://exist-db.org/xquery/dbutil";
 
-(: path to the directory containing the unpacked .xar package :)
-declare variable $dir external;
-
 (: Note: default values set automatically during installation
    - default user and group:  wdbadmin:wdbadmins – set in repo.xml
    - default mode:            r--r--r--          – set in repo.xml
@@ -12,7 +9,7 @@ declare variable $dir external;
  :)
 
 let $targetCollection := '/db/apps/edoc'
-  , $dataCollection := '/db/wdb-data/'
+  , $dataCollection   := '/db/wdb-data/'
 
 (: All core elements are read-only, set in repo.xml
    We make those writable to the wdbadmin user and wdbadmins group that must be writable

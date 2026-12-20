@@ -258,17 +258,20 @@ declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:st
 declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:string, $target as xs:string, $view as xs:string? ) as element(process)? {
   let $metaFile := doc($infoFileLoc)
     , $function := function( $prev as map(*), $current as xs:string ) {
-          let $next := $prev?path || '/' || $current
-            , $meta := try { doc($next||'/wdbmeta.xml') } catch * { () }
-            , $proc := if ( empty($view) or not(normalize-space($view)) )
+          let $use := $prev?path || '/' || $current
+            , $metaFile := $use || '/wdbmeta.xml'
+            , $meta := try { doc($metaFile) } catch * { () }
+            , $proc := if ( empty($view) or normalize-space($view)='' )
                     then $meta//meta:process[meta:command and @target=$target and not(@view)]
+                    else if ( $view = 'default')
+                    then $meta//meta:process[meta:command and @target=$target and (@view='default' or @view='' or not(@view))]
                     else $meta//meta:process[meta:command and @target=$target and @view=$view]
             return if ( exists($proc) )
-                then map{ "path": $next, "process": $proc, "at": $next }
-                else map:put($prev, "path", $next)
+                then map{ "path": $use, "process": $proc, "at": $use }
+                else map:put($prev, "path", $use)
         }
-    , $path := $infoFileLoc => substring-before("/wdbmeta.xml") => substring-after('edoc/') => tokenize('/')
-    , $proc := fold-left($path, map { "path": "/db/apps/edoc" }, $function)
+    , $path := $infoFileLoc => substring-before("/wdbmeta.xml") => substring-after($config:dataBase) => tokenize('/')
+    , $proc := fold-left($path, map { "path": $config:dataBase }, $function)
     , $process := $proc?process
   
   let $sel := if ( $process/meta:command )

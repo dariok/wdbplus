@@ -97,6 +97,13 @@ declare function r2:returnXmlOrJson ( $data as item(), $mediaType as xs:string )
 };
 
 declare function r2:response ( $status as xs:integer, $mediaType as xs:string, $body as item(), $headers as map(*) ) as item() {
+  if ( not($status = (200 to 209, 401 to 403)) )
+    then (
+      util:log("error", "REST ERROR: " || $status),
+      util:log("error", $body)
+    )
+    else ()
+  ,
   router:response($status, $mediaType, $body, $headers)
 };
 
@@ -278,6 +285,7 @@ declare function r2:parseUpload ( $request as map(*) ) as map(*)? {
 declare function r2:checkAndStore ( $request as map(*), $parsedUpload as map(*), $ed as xs:string, $id as xs:string ) as map(*) {
   let $project := wdbFiles:getFullPath($ed) 
     , $meta := try { doc( $project?collectionPath || "/wdbmeta.xml" ) } catch * { $err:code }
+    , $targetPath := $parsedUpload?targetCollection||$parsedUpload?sanitisedFilename
 
   return if ( $project instance of xs:QName ) then
     r2:response(404, 'text/plain', 'Project ' || $request?parameters?ed || ' not found', $r2:allOrigins)
@@ -289,26 +297,31 @@ declare function r2:checkAndStore ( $request as map(*), $parsedUpload as map(*),
     r2:response(403, 'text/plain', 'Forbidden', $r2:allOrigins)
   else if ( not($parsedUpload?xml instance of document-node()) ) then
     r2:response(422, 'text/plain', 'File content is not valid XML.', $r2:allOrigins)
-  else if ( exists($parsedUpload?xml/*[1]/@xml:id) and $parsedUpload?xml/*[1]/@xml:id != $request?parameters?id ) then
-    r2:response(422, 'text/plain', 'ID in the XML content (' || $parsedUpload?xml/*[1]/@xml:id || ') does not match the ID in the URL (' || $request?parameters?id || ').', $r2:allOrigins)
-  else if ( $meta//meta:file[@path = $parsedUpload?targetCollection
-            and @xml:id = $request?parameters?id
+  else if ( exists($parsedUpload?xml/*[1]/@xml:id) and $parsedUpload?xml/*[1]/@xml:id != $id ) then
+    r2:response(422, 'text/plain', 'ID in the XML content (' || $parsedUpload?xml/*[1]/@xml:id || ') does not match the ID in the URL (' || $id || ').', $r2:allOrigins)
+  
+  else if ( $request?method = 'post' and $meta/id($id) ) then
+    r2:response(409, 'text/plain', 'A resource with ID ' || $id || ' already exists in project ' || $ed, $r2:allOrigins)
+  else if ( $request?method = 'post' and $meta//meta:file[@path=$targetPath] ) then
+    r2:response(409, 'text/plain', 'A resource with path ' || $targetPath || ' already exists in project ' || $ed, $r2:allOrigins)
+  else if ( $meta//meta:file[@path = $targetPath
+            and @xml:id = $id
             and @uuid = $parsedUpload?hash]
           ) then
-    r2:response(204, 'text/plain', ``[`{$parsedUpload?targetCollection}`: `{$request?parameters?id}`]``, $r2:allOrigins)
-  else if ( $meta//meta:file[@path = $parsedUpload?targetCollection and @xml:id != $request?parameters?id] ) then
-    r2:response(409, 'text/plain', 'A resource with path ' || $parsedUpload?targetCollection || ' already exists in project ' || $request?parameters?ed  || ' with ID ' || $request?parameters?id, $r2:allOrigins)
+    r2:response(204, 'text/plain', ``[`{$parsedUpload?targetCollection}`: `{$id}`]``, $r2:allOrigins)
+  else if ( $meta//meta:file[@path = $targetPath and @xml:id != $id] ) then
+    r2:response(409, 'text/plain', 'A resource with path ' || $parsedUpload?targetCollection || ' already exists in project ' || $ed  || ' with ID ' || $id, $r2:allOrigins)
   (: a resource created by a POST or PUT request has an ID that is already in use
      r2r:putResource()                 ─┐
-     r2p:createProjectResourceWithId() ─┴→ value for $id is set in the actual request, hence $id = $request?parameters?id
-     r2p:createProjectResourceWithoutId()  POST do not have $request?parameters?id – $id = (/*[1]/@xml:id, util:uuid())[1] :)
+     r2p:createProjectResourceWithId() ─┴→ value for $id is set in the actual request, hence $id = $id
+     r2p:createProjectResourceWithoutId()  POST do not have $id – $id = (/*[1]/@xml:id, util:uuid())[1] :)
   (: TODO: should this check against the global ID index to avoid duplicating IDs between projects? :)
-  else if ( $meta//meta:file[@xml:id = $id and @path != $parsedUpload?relativePath] ) then
-    r2:response(409, 'text/plain', 'A resource with ID ' || $request?parameters?id || ' already exists in project ' || $request?parameters?ed || ' with different path ' || $request?body?relativePath, $r2:allOrigins)
+  else if ( $meta//meta:file[@xml:id = $id and @path != $targetPath] ) then
+    r2:response(409, 'text/plain', ``[A resource with ID `{$id}` already exists in project `{$ed}` at path `{$meta/id($id)/@path}`, you requested `{$targetPath}`]``, $r2:allOrigins)
   else if ( $meta//meta:file[@uuid = $parsedUpload?hash] ) then
-    r2:response(409, 'text/plain', 'A resource with a hash of ' || $parsedUpload?hash || ' already exists in project ' || $request?parameters?ed || ' as ' || $meta//meta:file[@uuid = $parsedUpload?hash]/@path, $r2:allOrigins)
-  else if ( $meta//id($request?parameters?id)[self::meta:struct] ) then
-    r2:response(409, 'text/plain', 'ID ' || $request?parameters?id || ' is already in use for a struct ' || $meta/id($request?parameters?id)/@label || $meta/id($request?parameters?id)/meta:label, $r2:allOrigins)
+    r2:response(409, 'text/plain', 'A resource with a hash of ' || $parsedUpload?hash || ' already exists in project ' || $ed || ' as ' || $meta//meta:file[@uuid = $parsedUpload?hash]/@path, $r2:allOrigins)
+  else if ( $meta//id($id)[self::meta:struct] ) then
+    r2:response(409, 'text/plain', 'ID ' || $id || ' is already in use for a struct ' || $meta/id($id)/@label || $meta/id($id)/meta:label, $r2:allOrigins)
   else 
   (: TODO: check media type for non-XML files, and handle accordingly (e.g. store as binary) :)
     r2:createXmlResource(
@@ -379,18 +392,21 @@ declare function r2:createXmlResource ( $request as map(*) ) as map(*) {
 };
 
 declare function r2:logMap ( $request as map(*), $depth as xs:integer ) as item()* {
+  util:log("info", r2:formatMap($request, $depth))
+};
+declare function r2:formatMap ( $request as map(*), $depth as xs:integer ) as item()* {
   let $c := for $key in map:keys($request) return
       let $ind := string-join((string-join((1 to $depth) ! '  ', '') || $key, ': '), '')
-      return if ( $key = 'spec' ) then
+      return if ( $key = ('spec', 'config') ) then
         $ind || '(roaster spec)' (: do not log roaster’s full repetition of the API definition :)
       else if( $request($key) instance of map(*) ) then
-         ( $ind, r2:logMap($request($key), $depth + 1))
+         ( $ind, r2:formatMap($request($key), $depth + 1))
       else if ( $request($key) instance of array(*) ) then
         $ind || 'Array[' || array:size($request($key)) || ']'
       else if ( $request($key) instance of document-node() or $request($key) instance of element() ) then
         $ind || 'XML[' || string-length($request($key)) || ']'
       else if ( $request($key) instance of xs:string ) then
-        $ind || 'String[' || string-length($request($key)) || ']: `' || substring($request($key), 1, 100) || '`'
+        $ind || 'String[' || string-length($request($key)) || ']: `' || substring($request($key), 1, 1000) || '`'
       else if ( $request($key) instance of xs:boolean ) then
         $ind || 'boolean = ' || string($request($key))
       else if ( $request($key) castable as xs:double ) then
@@ -399,10 +415,16 @@ declare function r2:logMap ( $request as map(*), $depth as xs:integer ) as item(
         $ind || ($request($key))
         
   return if ( $depth = 0 ) then
-    util:log("info", "Request content:
+    "Request content:
 " || string-join($c, '
-'))
+')
   else
     string-join($c, '
 ')
+};
+
+declare function r2:logError ( $code as item(), $location as xs:string, $value as item()?, $additional as item()? ) as empty-sequence() {
+  util:log("error", $code || ' @ ' || $location),
+  util:log("error", if ($value instance of map(*) ) then r2:formatMap($value, 0) else $value),
+  util:log("error", $additional)
 };
