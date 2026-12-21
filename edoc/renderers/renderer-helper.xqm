@@ -65,7 +65,7 @@ declare function wdbrh:getProjectSpecifics ( $node as node(), $model as map(*), 
 };
 
 declare function wdbrh:getBlob ( $node as node(), $model as map(*), $name as xs:string ) {
-  wdb:getBlob($node, $mode, $name)
+  wdb:getBlob($node, $model, $name)
 };
 
 declare function wdbrh:findProjectFunction ( $model as map(*), $name as xs:string, $arity as xs:integer ) {
