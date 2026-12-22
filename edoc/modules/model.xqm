@@ -31,6 +31,9 @@ declare namespace wdbErr  = "https://github.com/dariok/wdbplus/errors";
  :)
  declare function wdbm:populateModel ( $id as xs:string?, $ed as xs:string?,
                                        $view as xs:string, $p as xs:string, $q as xs:string ) as item()* {
+  let $context := if ( $id and $ed )
+        then error(xs:QName(wdbErr:wdb0100), "Too many parameters", map{"ed": $ed, "id": $id})
+        else ($id, $ed)[1]
   (: get the file path info :)
   let $filePathInfo := if ( not($ed or $id) or $ed = "data" ) (: no specific file/project requested; use data :)
         then
@@ -42,7 +45,7 @@ declare namespace wdbErr  = "https://github.com/dariok/wdbplus/errors";
             "mainProject": $config:data
           }
         else
-          wdbFiles:getFullPath( ($id, $ed)[1] )    (: $id and $ed should never be present at the same time :)
+          wdbFiles:getFullPath( $context )
     , $pathToFile := if ( $filePathInfo?type = 'peer' ) (: fileURL: URL to a file located on a peer :)
         then $filePathInfo?fileURL
         else $filePathInfo?collectionPath || '/' || $filePathInfo?fileName
