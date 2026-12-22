@@ -116,27 +116,16 @@ declare function wdb:getAbsolutePath ( $ed as xs:string, $path as xs:string ) {
  : 
  : @return the path
  :)
-declare function wdb:getEdFromPath($path as xs:string, $absolute as xs:boolean) as xs:string {
-  let $tok := tokenize(
-    if (contains($path, $config:edocBaseDB || '/'))
-    then substring-after($path, $config:edocBaseDB || '/')
-    else $path,
-    '/'
-  )
+declare function wdb:getEdFromPath($path as xs:string, $absolute as xs:boolean) as xs:string? {
+  let $candidates := for $project in doc("/db/wdb-data/index/project-index.xml")//*:project[contains($path, @path)]
+    order by string-length($project/@path)
+    return $project
   
-  let $pa := for $i in 1 to count($tok)
-    let $t := $config:edocBaseDB || '.*' || string-join ($tok[position() < $i+1], '/')
-    return xmldb:match-collection($t)
-  
-  let $path := if (count($pa) = 0)
-    then error(xs:QName("wdbErr:wdb2001"), "error inspecting path", map{ "path": $path })
-    else for $p in $pa
-      order by string-length($p) descending
-      return if ( doc-available($p || '/wdbmeta.xml') ) then $p else ()
-  
-  return if ( $absolute )
-    then $path[1]
-    else substring-after($path[1], $config:edocBaseDB||'/')
+  return if ( count($candidates) = 0 )
+    then error(xs:QName("wdbErr:wdb2001"), "no project found for this path", map{ "path": $path })
+    else if ( $absolute )
+    then string($candidates[last()]/@path)
+    else substring-after($candidates[last()]/@path, $config:edocBaseDB||'/')
 };
 (:~
  : Try ro load project specific XQuery to import CSS and JS
