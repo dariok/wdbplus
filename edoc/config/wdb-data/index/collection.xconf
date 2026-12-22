@@ -12,6 +12,7 @@
       </create>-->
       <create qname="@path" />
       <create qname="@project" />
+      <create qname="@parent" />
     </range>
   </index>
   <triggers />
