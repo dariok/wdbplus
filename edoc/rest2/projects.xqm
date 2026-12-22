@@ -40,18 +40,9 @@ declare function r2p:listProjects ( $request as map(*) ) as map(*) {
  : GET /projects/{$parent}/subprojects
  :)
 declare function r2p:listSubprojects ( $request as map(*) ) as map(*) {
-  let $project := try { wdbFiles:getFullPath($request?parameters?parent) } catch * { $err:code }
-
-  return if ( $project instance of xs:QName ) then
-    r2:response(404, 'text/plain', 'Project ' || $request?parameters?parent || ' not found', $r2:allOrigins)
-  else
-    let $meta := doc($project?collectionPath || "/wdbmeta.xml")
-      , $subprojects := $meta//meta:ptr
-      , $labels := map:merge(
-          for $struct in $meta//meta:struct
-          let $file := string($struct/@file)
-          return map:entry($file, string($struct/@label))
-        )
+    let $index := doc($config:dataBase||"index/project-index.xml")
+      , $project := $index/id($request?parameters?parent)
+      , $subprojects := $index//index:project[@parent = $request?parameters?parent]
       , $result :=
         <list xmlns="https://github.com/dariok/wdbplus/api/schema/v1"
             start="1"
@@ -59,16 +50,17 @@ declare function r2p:listSubprojects ( $request as map(*) ) as map(*) {
             id="{ $r2:base }{ $request?path }">
           {
             for $entry in $subprojects
-            let $ed := string($entry/@xml:id)
             return
-              <project
-                  id="{ $r2:base }{ $r2:urls?projects }{ $ed }"
-                  label="{ map:get($labels, $ed) }"
-              />
+                <project
+                    id="{ $r2:base }{ $r2:urls?projects }{ $entry/@xml:id }"
+                    label="{ $entry/@title }"
+                />
           }
         </list>
 
-    return r2:returnXmlOrJson($result)
+    return if ( exists($project) )
+      then r2:returnXmlOrJson($result)
+      else r2:response(404, 'text/plain', 'Project ' || $request?parameters?parent || ' not found', $r2:allOrigins)
 };
 
 (:~
