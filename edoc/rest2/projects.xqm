@@ -2,18 +2,20 @@ xquery version "3.1";
 
 module namespace r2p = "https://github.com/dariok/wdbplus/rest2/projects";
 
+import module namespace config   = "https://github.com/dariok/wdbplus/config"       at "../modules/wdb-config.xqm";
 import module namespace r2       = "https://github.com/dariok/wdbplus/rest2/common" at "rest-common.xqm";
 import module namespace wdbFiles = "https://github.com/dariok/wdbplus/files"        at "../modules/wdb-files.xqm";
 
-declare namespace index = "https://github.com/dariok/wdbplus/index";
-declare namespace meta  = "https://github.com/dariok/wdbplus/wdbmeta";
+declare namespace index  = "https://github.com/dariok/wdbplus/index";
+declare namespace meta   = "https://github.com/dariok/wdbplus/wdbmeta";
+declare namespace wdbErr = "https://github.com/dariok/wdbplus/errors";
 
 (:~
  : List all projects
  : GET {base}/projects
  :)
 declare function r2p:listProjects ( $request as map(*) ) as map(*) {
-  let $projects := doc("/db/apps/edoc/index/project-index.xml")//index:project
+  let $projects := doc($config:dataBase || "index/project-index.xml")//index:project
 
   let $result :=
     <list xmlns="https://github.com/dariok/wdbplus/api/schema/v1"
@@ -38,18 +40,9 @@ declare function r2p:listProjects ( $request as map(*) ) as map(*) {
  : GET /projects/{$parent}/subprojects
  :)
 declare function r2p:listSubprojects ( $request as map(*) ) as map(*) {
-  let $project := try { wdbFiles:getFullPath($request?parameters?parent) } catch * { $err:code }
-
-  return if ( $project instance of xs:QName ) then
-    r2:response(404, 'text/plain', 'Project ' || $request?parameters?parent || ' not found', $r2:allOrigins)
-  else
-    let $meta := doc($project?collectionPath || "/wdbmeta.xml")
-      , $subprojects := $meta//meta:ptr
-      , $labels := map:merge(
-          for $struct in $meta//meta:struct
-          let $file := string($struct/@file)
-          return map:entry($file, string($struct/@label))
-        )
+    let $index := doc($config:dataBase||"index/project-index.xml")
+      , $project := $index/id($request?parameters?parent)
+      , $subprojects := $index//index:project[@parent = $request?parameters?parent]
       , $result :=
         <list xmlns="https://github.com/dariok/wdbplus/api/schema/v1"
             start="1"
@@ -57,16 +50,17 @@ declare function r2p:listSubprojects ( $request as map(*) ) as map(*) {
             id="{ $r2:base }{ $request?path }">
           {
             for $entry in $subprojects
-            let $ed := string($entry/@xml:id)
             return
-              <project
-                  id="{ $r2:base }{ $r2:urls?projects }{ $ed }"
-                  label="{ map:get($labels, $ed) }"
-              />
+                <project
+                    id="{ $r2:base }{ $r2:urls?projects }{ $entry/@xml:id }"
+                    label="{ $entry/@title }"
+                />
           }
         </list>
 
-    return r2:returnXmlOrJson($result)
+    return if ( exists($project) )
+      then r2:returnXmlOrJson($result)
+      else r2:response(404, 'text/plain', 'Project ' || $request?parameters?parent || ' not found', $r2:allOrigins)
 };
 
 (:~
@@ -95,8 +89,16 @@ declare function r2p:createProjectWithoutId ( $request as map(*) ) as map(*) {
  : also called by r2p:createProjectWithoutId
  :)
 declare function r2p:createProjectWithId ( $request as map(*) ) as map(*) {
-  let $parent := try { wdbFiles:getFullPath($request?parameters?parent) } catch * { $err:code }
-    , $project := try { wdbFiles:getFullPath($request?parameters?ed) } catch * { $err:code }
+  let $parent := try { wdbFiles:getFullPath($request?parameters?parent) }
+        catch * {
+          r2:logError ($err:code, $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+          $err:code
+        }
+    , $project := try { wdbFiles:getFullPath($request?parameters?ed) }
+        catch * {
+          r2:logError ($err:code, $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+          $err:code
+        }
 
   return if ( not(exists($request?parameters?parent)) or not(exists($request?parameters?ed)) ) then
     r2:response(400, 'text/plain', 'Bad Request\n parameter `parent` or `ed` missing', $r2:allOrigins)
@@ -119,7 +121,7 @@ declare function r2p:createProjectWithId ( $request as map(*) ) as map(*) {
   let $parentCollection := $parent?collectionPath
     , $parentMeta := doc( $parentCollection || "/wdbmeta.xml" )
     , $subCollection := xmldb:create-collection($parentCollection, $request?body?collection)
-    , $newMetaPath := xmldb:copy-resource("/db/apps/edoc/admin/project-template", "wdbmeta.xml", $subCollection, "wdbmeta.xml")
+    , $newMetaPath := xmldb:copy-resource("/db/apps/edoc/admin/project-template/", "wdbmeta.xml", $subCollection, "wdbmeta.xml")
     , $collectionPermissions := sm:get-permissions(xs:anyURI($parentCollection))
     , $metaPermissions := sm:get-permissions(xs:anyURI($parentCollection || "/wdbmeta.xml"))
     , $meta := doc($newMetaPath)
@@ -169,23 +171,23 @@ declare function r2p:createProjectWithId ( $request as map(*) ) as map(*) {
             xmldb:create-collection($subCollection || "/resources", "js"),
             xmldb:create-collection($subCollection || "/resources", "xq"),
 
-            xmldb:copy-collection("/db/apps/edoc/admin/project-template/resources/xsl", $subCollection || "/resources"),
+            xmldb:copy-collection("/db/apps/edoc/admin/project-template/resources/xsl/", $subCollection || "/resources/"),
 
             sm:chmod(xs:anyURI($subCollection || "/resources"), 'rwxrwxr-x'),
-            sm:chown(xs:anyURI($subCollection || "/resources"), "wdb:wdbusers"),
-            for $c in xmldb:get-child-collections($subCollection || "/resources")
+            sm:chown(xs:anyURI($subCollection || "/resources"), "wdbadmin:wdbadmins"),
+            for $c in xmldb:get-child-collections($subCollection || "/resources/")
               return (
                   sm:chmod(xs:anyURI($subCollection || "/resources/" || $c), 'rwxrwxr-x'),
-                  sm:chown(xs:anyURI($subCollection || "/resources/" || $c), "wdb:wdbusers")
+                  sm:chown(xs:anyURI($subCollection || "/resources/" || $c), "wdbadmin:wdbadmins")
                 ),
-            for $f in xmldb:get-child-resources($subCollection || "/resources/xsl")
+            for $f in xmldb:get-child-resources($subCollection || "/resources/xsl/")
               return (
                 sm:chmod(xs:anyURI($subCollection || "/resources/xsl/" || $f), "rwxrwxr-x"),
-                sm:chown(xs:anyURI($subCollection || "/resources/xsl/" || $f), "wdb:wdbusers")
+                sm:chown(xs:anyURI($subCollection || "/resources/xsl/" || $f), "wdbadmin:wdbadmins")
               ),
             
-            xmldb:copy-resource("/db/apps/edoc/admin/project-template", "project.xqm", $subCollection, "project.xqm"),
-            sm:chown(xs:anyURI($subCollection || "/project.xqm"), "wdb:wdbusers"),
+            xmldb:copy-resource("/db/apps/edoc/admin/project-template/", "project.xqm", $subCollection, "project.xqm"),
+            sm:chown(xs:anyURI($subCollection || "/project.xqm"), "wdbadmin:wdbadmins"),
             sm:chmod(xs:anyURI($subCollection || "/project.xqm"), "rwxrwxr-x"),
 
             (: we assume that main projects do no import globally as this would comlpetely overwhelm navigation :)
@@ -303,7 +305,7 @@ declare function r2p:optionsResource ( $request as map(*) ) as item() {
   let $project := try { wdbFiles:getFullPath($request?parameters?ed) } catch * { $err:code }
   
   return if ( $project instance of xs:QName ) then
-    r2:response(404, "text/plain", "Project " || $request?parameters?ed || " not found", $r2:allOrigins)
+    r2:response(404, "text/plain", "Project `" || $request?parameters?ed || "` not found", $r2:allOrigins)
   else
     r2:response(204, "text/plain", "", r2:headersWithAllow())
 };
@@ -314,7 +316,11 @@ declare function r2p:optionsResource ( $request as map(*) ) as item() {
  : POST /projects/{$ed}/resources
  :)
 declare function r2p:createProjectResourceWithoutId ( $request as map(*) ) as map(*) {
-  try {
+  if ( not(exists($request?user)) or $request?user?fullName = 'guest' ) then
+    r2:response(401, 'text/plain', 'Unauthorized', $r2:allOrigins)
+  else if ( not(r2:writeAllowed($request?user)) ) then
+    r2:response(403, 'text/plain', 'Forbidden', $r2:allOrigins)
+  else try {
     let $parsed := r2:parseUpload($request)
 
     (: parseUpload() will throw errors if anything goes wrong so we will have a parsed XML here :)
@@ -323,6 +329,11 @@ declare function r2p:createProjectResourceWithoutId ( $request as map(*) ) as ma
     return r2:checkAndStore($request, $parsed, $request?parameters?ed, $id)
   } catch err:FODC0006 {
     r2:response(422, 'text/plain', 'Content could not be parsed as XML', $r2:allOrigins)
+  } catch wdbErr:wdb0000 {
+    r2:response(404, 'text/plain', $err:description, $r2:allOrigins)
+  } catch * {
+    r2:logError ($err:code, "(from r2p:createProjectResourceWithoutId): " || $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+    r2:response(($err:value?responseCode, 418)[1], 'text/plain', 'nope', $r2:allOrigins)
   }
 };
 
@@ -336,12 +347,21 @@ declare function r2p:createProjectResourceWithoutId ( $request as map(*) ) as ma
  : PUT /projects/{$ed}/resources/{$id}
  :)
 declare function r2p:createProjectResourceWithId ( $request as map(*) )  {
-  try {
-    r2:checkAndStore($request, r2:parseUpload($request), $request?parameter?ed, $request?parameters?id)
+  if ( not(exists($request?user)) or $request?user?fullName = 'guest' ) then
+    r2:response(401, 'text/plain', 'Unauthorized', $r2:allOrigins)
+  else if ( not(r2:writeAllowed($request?user)) ) then
+    r2:response(403, 'text/plain', 'Forbidden', $r2:allOrigins)
+  else try {
+    r2:checkAndStore($request, r2:parseUpload($request), $request?parameters?ed, $request?parameters?id)
   } catch err:FODC0006 {
     r2:response(422, 'text/plain', 'Content could not be parsed as XML', $r2:allOrigins)
-  } catch *:wdb0000 {
+  } catch wdbErr:wdb0000 {
     r2:response(404, 'text/plain', $err:description, $r2:allOrigins)
+  } catch * {
+    r2:logError ($err:code, "(from r2p:createProjectResourceWithId): " || $err:module || '@' || $err:line-number || ':' || $err:column-number, $err:value, $err:additional),
+    if ( $err:value instance of map(*) )
+      then r2:response(($err:value?responseCode, 418)[1], 'text/plain', 'nope', $r2:allOrigins)
+      else r2:response(418, 'text/plain', $err:value, $r2:allOrigins)
   }
 };
 
@@ -394,7 +414,7 @@ declare function r2p:deleteProject ( $request as map(*) ) as map(*) {
     else if ( not(exists($request?user)) or $request?user?fullName = 'guest' ) then
       r2:response(401, 'text/plain', 'Unauthorized', $r2:allOrigins)
     else if ( not(r2:writeAllowed($request?user)) ) then
-      r2:response(403, 'text/plain', 'Forbidden', $r2:allOrigins)
+      r2:response(403, 'text/plain', 'Forbidden for ' || $request?user, $r2:allOrigins)
     else if ( $project instance of xs:QName ) then
       r2:response(404, 'text/plain', 'Project ' || $request?parameters?ed || ' not found', $r2:allOrigins)
     else if ( not(sm:has-access($project?collectionPath, "w")) ) then
@@ -418,8 +438,8 @@ declare function r2p:deleteProject ( $request as map(*) ) as map(*) {
             then $projectMeta//meta:ptr/@xml:id/string()
             else ()
         , $collectionName := replace($projectPath, "^.*/", "")
-        , $projectIndex := doc("/db/apps/edoc/index/project-index.xml")
-        , $fileIndex := doc("/db/apps/edoc/index/file-index.xml")
+        , $projectIndex := doc($config:dataBase || "index/project-index.xml")
+        , $fileIndex := doc($config:dataBase || "index/file-index.xml")
       
       return r2:response(
         204,
@@ -488,6 +508,9 @@ declare function r2p:projectView ( $request as map(*) ) as map(*) {
       r2:returnResponse($meta, "application/xml", map {}, '')
 };
 
+(: build the ancestor tree for a project
+   We intentionally do not include siblings of a main project to avoid confuosion
+ :)
 declare %private function r2p:imported ( $import, $importerContent ) {
   let $base-uri := base-uri($import)
     , $fullImportedPath := substring-before($base-uri, "wdbmeta.xml") || $import/@path

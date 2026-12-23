@@ -3,18 +3,26 @@ xquery version "3.1";
 (: path to the directory containing the unpacked .xar package :)
 declare variable $dir external;
 
-let $configCollection := '/db/system/config/db/apps'
+declare function local:change ( $collection as xs:string ) as item()* {
+  let $fullPath := "/db/system/config/db/" || substring-after($collection, '/config/')
+  return (
+    for $child in xmldb:get-child-resources($collection)
+      return xmldb:store($fullPath, 'collection.xconf', doc($collection||$child)),
+    for $cat in xmldb:get-child-collections($collection) 
+    
+      return (
+        xmldb:create-collection($fullPath, $cat),
+        local:change($collection || $cat || '/')
+    )
+  )
+};
+
+let $configCollection := '/db/system/config/db'
 
 return (
-  xmldb:create-collection($configCollection, "edoc"),
-  xmldb:create-collection($configCollection || "/edoc", "addins"),
-  xmldb:create-collection($configCollection || "/edoc", "annotations"),
-  xmldb:create-collection($configCollection || "/edoc", "data"),
-  xmldb:create-collection($configCollection || "/edoc", "rest"),
-  xmldb:create-collection($configCollection || "/edoc/data", "documentation"),
-  
-  xmldb:store-files-from-pattern($configCollection || "/edoc/", $dir||"/config/edoc", "**/collection.xconf", "application/xml", true()),
-  
-  sm:create-group("wdbadmin", "admin", "Administrators for this installation"),
-  sm:create-account("wdbadmin", "wdbadmin", ("wdbuser", "wdbadmin"))
+  xmldb:create-collection("/db", "temp"),
+  xmldb:create-collection("/db/temp", "config"),
+  xmldb:store-files-from-pattern("/db/temp/config", $dir||"/config", "**/collection.xconf", "application/xml", true()),
+  local:change("/db/temp/config/"),
+  xmldb:remove("/db/temp")
 )

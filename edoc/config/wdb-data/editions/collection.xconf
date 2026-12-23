@@ -3,8 +3,13 @@
     <!-- Lucene index is configured below -->
     <lucene>
       <analyzer id="std" class="org.apache.lucene.analysis.standard.StandardAnalyzer"/>
+      <analyzer id="deA" class="org.apache.lucene.analysis.de.GermanAnalyzer"/>
       <!-- main index – information for filtering is provided when results are prepared per file -->
       <text qname="tei:text"/>
+
+      <!-- <text match="//tei:text[@xml:lang='de']" analyzer="deA" />
+      <text match="//tei:text[@xml:lang!='de']" analyzer="std" /> -->
+      
       <text qname="tei:div">
         <field name="heading" expression="(ancestor-or-self::*[tei:head])[1]/tei:head[1]"/>
       </text>
@@ -48,12 +53,7 @@
       <ignore qname="tei:pc"/>
     </lucene>
     <range>
-      <!-- configuration for metadata files – should be rewritten to match agains out index of ID → path -->
-      <!-- <create qname="meta:file">
-        <field name="file-path" match="@path" type="xs:string"/>
-      </create> -->
-           
-       <!-- entities -->
+      <!-- entities -->
       <create qname="tei:persName" type="xs:string" />
       <create qname="tei:placeName" type="xs:string" />
       <create qname="tei:orgName" type="xs:string" />

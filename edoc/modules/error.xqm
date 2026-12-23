@@ -38,10 +38,12 @@ declare function wdbErr:error ( $data as map (*) ) as element()+ {
     case "wdb0004" return "The requested file is not readable by the current user."
     case "wdbErr:wdb0200"
     case "wdb0200" return "Project not found."
+    case "wdbErr:wdb0201" return "Error evaluating steps for view"
     case "wdbErr:wdb0404"
       return "file not found for path " || $data("err:value")?pathToFile
     case "wdbErr:wdb1001"
     case "wdb1001" return "An error occurred while applying the transformation."
+    case "wdbErr:wdb1002" return "Error applying XQuery for transformation."
     case "wdbErr:wdb2001" return "Module not found."
     case "wdbErr:wdb2002" return "Error executing wdbq:query($map as map(*))"
     case "wdbErr:wdb2101" return "Module not found for addin."

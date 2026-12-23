@@ -1,4 +1,0 @@
-<index xmlns="https://github.com/dariok/wdbplus/index">
-   <project xml:id="data" path="/db/apps/edoc/data"/>
-   <project xml:id="documentation" path="/db/apps/edoc/data/documentation"/>
-</index>

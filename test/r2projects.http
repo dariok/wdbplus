@@ -40,6 +40,16 @@ Content-Type: application/json
   "short": "short title",
   "collection": "newCollectionName"
 }
+###
+# supposed to fail – wrong media type
+POST http://localhost:8080/exist/apps/edoc/api/v2/projects/dat/subprojects
+Content-Type: application/ld+json
+
+{
+  "title": "New Project",
+  "short": "short title",
+  "collection": "newCollectionName"
+}
 
 ###
 # supposed to succeed
@@ -128,7 +138,7 @@ Accept: text/html
 
 ###
 
-DELETE http://localhost:8080/exist/apps/edoc/api/v2/projects/project
+DELETE http://localhost:8080/exist/apps/edoc/api/v2/projects/_39013c21-c5fb-4865-813c-21c5fb8865c7
 
 ###
 

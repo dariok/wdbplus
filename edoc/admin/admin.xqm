@@ -20,10 +20,18 @@ declare namespace wdb       = "https://github.com/dariok/wdbplus/wdb";
 declare
     %templates:default("ed", "data")
 function wdbAdmin:start ( $node as node(), $model as map(*), $ed as xs:string ) as item()* {
-  map:merge((
-    wdbm:populateModel((), $ed, "", "", ""),
-    map:entry("page", substring-after(request:get-uri(), "admin/"))
-  ))
+  try {
+    map:merge((
+      wdbm:populateModel((), $ed, "", "", ""),
+      map:entry("page", substring-after(request:get-uri(), "admin/"))
+    ))
+  } catch * {
+    error(
+      $err:code,
+      $err:description || '<br/><a href="?">back</a><br/>',
+      map { "value": $err:value, "additional": $err:additional, "description": $err:description }
+    )
+  }
 };
 
 declare function wdbAdmin:getEd ( $node as node(), $model as map(*) ) as item()+ {(
@@ -58,11 +66,12 @@ declare function wdbAdmin:heading ( $node as node(), $model as map(*) ) as eleme
 
 declare function wdbAdmin:getAside ( $node as node(), $model as map(*) ) as element() {
   <aside>
+    { $node/@id }
     { comment { "Created in admin.xqm for "|| $node/@data-template } }
     <div>
       <h3>Funktionen</h3>
       {
-        switch ($model?page)
+        switch ( $model?page )
           case "projects.html" return (
             <a href="new.html?ed={$model?ed}">(Unter-)Projekt erstellen</a>,<br/>,
             <a href="directoryForm.html?ed={$model?ed}">Dateien hochladen</a>
@@ -74,7 +83,7 @@ declare function wdbAdmin:getAside ( $node as node(), $model as map(*) ) as elem
     <div>
       <h3>Übergeordnetes Projekt</h3>
       {
-        let $parent := doc($model?filePathInfo?parentProject || '/wdbmeta.xml')
+        let $parent := try { doc($model?filePathInfo?parentProject || '/wdbmeta.xml') } catch * { () }
         return if ( not(empty($parent)) )
           then <a href="projects.html?ed={ $parent/meta:projectMD/@xml:id }">{ string($parent//meta:title[@type='main']) }</a>
           else <span>kein übergeordnetes Projekt verlinkt</span>

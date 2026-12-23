@@ -14,14 +14,22 @@ declare
 function wdbi:getEd( $node as node(), $model as map(*) ) as element(table) {
   <table>
     {
-      let $meta := doc($config:data || '/wdbmeta.xml')
+      let $meta := doc($config:data || 'wdbmeta.xml')
       for $struct in $meta//meta:struct/meta:struct
         let $f := $meta/id($struct/@file)/@path
-          , $file := doc("/db/apps/edoc/data/" || $f)
+          , $file := doc($config:data || $f)
         
         return <tr>
-          <td><a href="/v/{ $struct/@file }"><img src="{ $file//meta:coverImages/meta:image[1]/@href }" /></a></td>
-          <td><a href="/v/{ $struct/@file }"><b>{ $struct/@label || $struct/meta:label }</b></a> <br/> { normalize-space($file//meta:projectDesc) }</td>
+          <td>
+            <a href="start.html?ed={ $struct/@file }">
+              <img src="{ $file//meta:coverImages/meta:image[1]/@href }">{ $file//meta:coverImages/meta:image[1]/@title }</img>
+            </a>
+          </td>
+          <td>
+            <a href="start.html?ed={ $struct/@file }"><b>{ $struct/@label || $struct/meta:label }</b></a>
+            <br/>
+            { normalize-space($file//meta:projectDesc) }
+          </td>
         </tr>
     }
   </table>

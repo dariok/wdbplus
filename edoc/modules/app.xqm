@@ -14,7 +14,7 @@ module namespace wdb = "https://github.com/dariok/wdbplus/wdb";
 import module namespace config    = "https://github.com/dariok/wdbplus/config"       at "wdb-config.xqm";
 import module namespace wdbErr    = "https://github.com/dariok/wdbplus/errors"       at "error.xqm";
 import module namespace wdbFiles  = "https://github.com/dariok/wdbplus/files"        at "wdb-files.xqm";
-import module namespace wdbPF     = "https://github.com/dariok/wdbplus/projectFiles" at "../data/instance.xqm";
+import module namespace wdbPF     = "https://github.com/dariok/wdbplus/projectFiles" at "/db/wdb-data/editions/instance.xqm";
 
 declare namespace main = "https://github.com/dariok/wdbplus";
 declare namespace meta = "https://github.com/dariok/wdbplus/wdbmeta";
@@ -116,27 +116,16 @@ declare function wdb:getAbsolutePath ( $ed as xs:string, $path as xs:string ) {
  : 
  : @return the path
  :)
-declare function wdb:getEdFromPath($path as xs:string, $absolute as xs:boolean) as xs:string {
-  let $tok := tokenize(
-    if (contains($path, $config:edocBaseDB || '/'))
-    then substring-after($path, $config:edocBaseDB || '/')
-    else $path,
-    '/'
-  )
+declare function wdb:getEdFromPath($path as xs:string, $absolute as xs:boolean) as xs:string? {
+  let $candidates := for $project in doc("/db/wdb-data/index/project-index.xml")//*:project[contains($path, @path)]
+    order by string-length($project/@path)
+    return $project
   
-  let $pa := for $i in 1 to count($tok)
-    let $t := $config:edocBaseDB || '.*' || string-join ($tok[position() < $i+1], '/')
-    return xmldb:match-collection($t)
-  
-  let $path := if (count($pa) = 0)
-    then error(xs:QName("wdbErr:wdb2001"), "error inspecting path", map{ "path": $path })
-    else for $p in $pa
-      order by string-length($p) descending
-      return if ( doc-available($p || '/wdbmeta.xml') ) then $p else ()
-  
-  return if ( $absolute )
-    then $path[1]
-    else substring-after($path[1], $config:edocBaseDB||'/')
+  return if ( count($candidates) = 0 )
+    then error(xs:QName("wdbErr:wdb2001"), "no project found for this path", map{ "path": $path })
+    else if ( $absolute )
+    then string($candidates[last()]/@path)
+    else substring-after($candidates[last()]/@path, $config:edocBaseDB||'/')
 };
 (:~
  : Try ro load project specific XQuery to import CSS and JS
@@ -192,7 +181,7 @@ declare function wdb:getProjectFunction ( $model as map(*), $name as xs:string, 
     ((load-xquery-module("https://github.com/dariok/wdbplus/projectFiles", map{ "location-hints": $model?projectFile} ))?functions)(xs:QName($name))($arity)
   else if ( $model?functions?instance = $name || "#" || $arity ) then
     function-lookup(xs:QName($name), $arity)
-  else ()
+  else util:log("Info", "Function not found: " || $name || '#' || $arity)
 };
 
 (:~
@@ -258,17 +247,20 @@ declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:st
 declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:string, $target as xs:string, $view as xs:string? ) as element(process)? {
   let $metaFile := doc($infoFileLoc)
     , $function := function( $prev as map(*), $current as xs:string ) {
-          let $next := $prev?path || '/' || $current
-            , $meta := doc($next||'/wdbmeta.xml')
-            , $proc := if ( empty($view) or not(normalize-space($view)) )
+          let $use := $prev?path || '/' || $current
+            , $metaFile := $use || '/wdbmeta.xml'
+            , $meta := try { doc($metaFile) } catch * { () }
+            , $proc := if ( empty($view) or normalize-space($view)='' )
                     then $meta//meta:process[meta:command and @target=$target and not(@view)]
+                    else if ( $view = 'default')
+                    then $meta//meta:process[meta:command and @target=$target and (@view='default' or @view='' or not(@view))]
                     else $meta//meta:process[meta:command and @target=$target and @view=$view]
             return if ( exists($proc) )
-                then map{ "path": $next, "process": $proc, "at": $next }
-                else map:put($prev, "path", $next)
+                then map{ "path": $use, "process": $proc, "at": $use }
+                else map:put($prev, "path", $use)
         }
-    , $path := $infoFileLoc => substring-before("/wdbmeta.xml") => substring-after('edoc/') => tokenize('/')
-    , $proc := fold-left($path, map { "path": "/db/apps/edoc" }, $function)
+    , $path := $infoFileLoc => substring-before("/wdbmeta.xml") => substring-after($config:dataBase) => tokenize('/')
+    , $proc := fold-left($path, map { "path": $config:dataBase }, $function)
     , $process := $proc?process
   
   let $sel := if ( $process/meta:command )
@@ -295,8 +287,12 @@ declare function wdb:getXslFromWdbMeta ( $infoFileLoc as xs:string, $id as xs:st
   return if ( $sel[1] instance of element(meta:command) )
     then <process target="{ $target }" view="{ $view }" xmlns="https://github.com/dariok/wdbplus/wdbmeta">
             <command base="{ $proc?at }">{
-              for $step in $sel[1]/*
-                return <step type="{ $step/@type }">{ $proc?at || '/' || normalize-space($step) }</step>
+              for $step in $sel[1]/* return
+                <step type="{ $step/@type }">{
+                  if ( starts-with(normalize-space($step), '/') )
+                    then normalize-space($step)
+                    else $proc?at || '/' || normalize-space($step) 
+                }</step>
             }</command>
          </process>
     else if ( $sel[1] instance of element(meta:process) )
@@ -343,8 +339,8 @@ declare function wdb:applySpecificXsl ( $xml as node(), $pathInfo as map(*), $na
 declare function wdb:applySpecificXsl ( $xml as node(), $pathInfo as map(*), $name as xs:string, $parameters as element(parameters)? ) as node() {
   let $xsl := if ( doc-available($pathInfo?mainProject || "resources/xsl/" || $name) ) then
         doc($pathInfo?mainProject || "resources/xsl/" || $name)
-      else if ( doc-available("/db/apps/edoc/data/resources/xsl/" || $name) ) then
-        doc("/db/apps/edoc/data/resources/xsl/" || $name)
+      else if ( doc-available($config:data || "resources/xsl/" || $name) ) then
+        doc($config:data || "resources/xsl/" || $name)
       else
         doc("/db/apps/edoc/resources/xsl/" || $name)
   
@@ -389,7 +385,6 @@ declare function wdb:getContentTypeFromExt ( $extension as xs:string, $namespace
       return 'application/octet-stream'
 };
 
-(: TODO this can be removed once everything has been moved to the renderers :)
 declare function wdb:getBlob ( $node as node(), $model as map(*), $name as xs:string ) {
   let $path := $config:configFile//config:source[@name = $name]/@path
   

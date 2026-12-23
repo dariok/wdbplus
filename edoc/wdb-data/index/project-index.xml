@@ -1,0 +1,4 @@
+<index xmlns="https://github.com/dariok/wdbplus/index">
+   <project xml:id="data" path="/db/wdb-data/editions" title="wdb+ main project collection" />
+   <project xml:id="documentation" path="/db/wdb-data/documentation" title="wdb+ documentation" />
+</index>

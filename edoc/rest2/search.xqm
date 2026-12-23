@@ -89,7 +89,9 @@ declare function r2s:searchFile ( $request as map(*) ) as map(*) {
       
       (: Check if a result exists for this file and query and reuse it. :)
       , $continued := session:exists() and session:get-attribute('query') = $query
-      , $candidate := if ( $continued ) then session:get-attribute("searchResult")[ancestor::tei:TEI/@xml:id = $request?parameters?id ] else false()
+      , $candidate := if ( $continued )
+            then session:get-attribute("searchResult")[ancestor::tei:TEI/@xml:id = $request?parameters?id ]
+            else false()
       
       , $result := if ( $candidate )
           then ($candidate, util:log("info", "cached result used for file " || $request?parameters?id))
@@ -106,7 +108,7 @@ declare function r2s:searchFile ( $request as map(*) ) as map(*) {
           },
           for $match in $expanded//exist:match
             group by $structure := $match/ancestor::*
-              ! (if ( local-name(.) = ('text', 'w') ) then () else local-name(.) || (if ( ./@xml:id ) then '#'||@xml:id else ()))
+              ! (if ( local-name(.) = ('text', 'w', 'hi') ) then () else local-name(.) || (if ( ./@xml:id ) then '#'||@xml:id else ()))
               => string-join('/')
             return <fragment xmlns="https://github.com/dariok/wdbplus/api/schema/v1" path="{$structure}" n="{count($match)}">{
               if ( $match[1]/..[self::tei:w] )
