@@ -316,7 +316,11 @@ declare function r2p:optionsResource ( $request as map(*) ) as item() {
  : POST /projects/{$ed}/resources
  :)
 declare function r2p:createProjectResourceWithoutId ( $request as map(*) ) as map(*) {
-  try {
+  if ( not(exists($request?user)) or $request?user?fullName = 'guest' ) then
+    r2:response(401, 'text/plain', 'Unauthorized', $r2:allOrigins)
+  else if ( not(r2:writeAllowed($request?user)) ) then
+    r2:response(403, 'text/plain', 'Forbidden', $r2:allOrigins)
+  else try {
     let $parsed := r2:parseUpload($request)
 
     (: parseUpload() will throw errors if anything goes wrong so we will have a parsed XML here :)
@@ -343,7 +347,11 @@ declare function r2p:createProjectResourceWithoutId ( $request as map(*) ) as ma
  : PUT /projects/{$ed}/resources/{$id}
  :)
 declare function r2p:createProjectResourceWithId ( $request as map(*) )  {
-  try {
+  if ( not(exists($request?user)) or $request?user?fullName = 'guest' ) then
+    r2:response(401, 'text/plain', 'Unauthorized', $r2:allOrigins)
+  else if ( not(r2:writeAllowed($request?user)) ) then
+    r2:response(403, 'text/plain', 'Forbidden', $r2:allOrigins)
+  else try {
     r2:checkAndStore($request, r2:parseUpload($request), $request?parameters?ed, $request?parameters?id)
   } catch err:FODC0006 {
     r2:response(422, 'text/plain', 'Content could not be parsed as XML', $r2:allOrigins)
