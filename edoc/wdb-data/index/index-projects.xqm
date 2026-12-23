@@ -7,7 +7,7 @@ import module namespace config = "https://github.com/dariok/wdbplus/config" at "
 declare namespace meta  = "https://github.com/dariok/wdbplus/wdbmeta";
 
 declare function index:index() as item()+ {
-  let $projects := collection("/db/wdb-data/editions")//meta:projectMD
+  let $projects := (collection("/db/wdb-data/editions")//meta:projectMD, doc("/db/apps/edoc/documentation/wdbmeta.xml")//meta:projectMD
   return (
     util:log("info", "starting to recreate project and file index"),
     update delete doc($config:dataBase || "index/project-index.xml")/index:index/*,
